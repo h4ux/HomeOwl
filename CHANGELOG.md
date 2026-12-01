@@ -4,6 +4,8 @@ All notable changes are listed here. The project follows [Semantic Versioning](h
 
 ## [Unreleased]
 
+## [0.1.124] — 2026-12-01
+
 ### Added
 - **Tuya alert rules.** Get an alert when a Tuya device has been on (or off) longer than a time you pick, turns on or
   off, reads above or below a number (power, temperature, humidity, battery…), or has been offline for a while. A rule
