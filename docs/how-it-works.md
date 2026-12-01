@@ -404,3 +404,25 @@ whether it's outside, and its look, plus where each switch sits in its room. Unt
 laid out in rows, and rooms named like a garden, pool or parking go outside. **Arrange** (Plan) drags rooms,
 corners and switches; **Rooms…** sets floors, outside and looks; a room photo is shrunk in the browser and kept like
 the house's.
+
+### Alert rules
+
+**Alert rules** on the Tuya page (admins) send an alert when a device:
+
+- has been **on (or off) for longer than** a time — the boiler on for 2 hours;
+- **turns on** or **turns off**;
+- has a reading **above or below** a number (power, voltage, current, energy, temperature, humidity, battery,
+  brightness), at once or for at least a while — the freezer above −10 °C for 15 minutes;
+- has been **offline for longer than** a time.
+
+A rule is for one device (one of its switches, or any) or for every device. It can be limited to hours of the day
+(22:00–06:00, over midnight too), remind again every so often while it lasts, and, for "on for longer than" and
+"above", also **turn the switch off** (logged in History › Changes as done by HomeOwl's alert rule). Each device card's
+🔔 opens that device's rules and adds new ones; it's lit when the device has its own.
+
+HomeOwl checks the rules after each read of the devices, every 2 minutes on the home network and 5 through the cloud,
+so times are good to a few minutes. A time starts with the first read that sees it (and, with hours set, with the
+first read inside them); while a device is offline its switches and readings keep what was last seen. Each rule
+alerts once per time it happens, unless it reminds. Alerts go to the Alerts page and to ntfy, a webhook or macOS
+where those are set up; **Send these alerts** turns them all off, and rules that turn switches off still do. Rules and
+what each has seen are kept in `tuya-rules.json` in the data folder.

@@ -239,6 +239,7 @@ func (a *App) tuyaSyncNow(force bool) error {
 		s.saveLocked()
 		s.mu.Unlock()
 	}
+	a.tuyaRulesCheck(time.Now())
 	a.tuyaMatchClients()
 	return nil
 }
@@ -438,8 +439,22 @@ var tuyaReadingCodes = map[string]string{"cur_power": "Power", "cur_voltage": "V
 	"add_ele": "Energy", "va_temperature": "Temperature", "temp_current": "Temperature", "va_humidity": "Humidity",
 	"humidity_value": "Humidity", "battery_percentage": "Battery", "bright_value": "Brightness", "bright_value_v2": "Brightness"}
 
+// tuyaReading: one number a device reports, with its key (power, temperature…) for alert rules.
+type tuyaReading struct {
+	Key, Label, Unit string
+	Val              float64
+}
+
 func tuyaReadings(d tuyaDev) []map[string]any {
 	out := []map[string]any{}
+	for _, r := range tuyaReadingVals(d) {
+		out = append(out, map[string]any{"label": r.Label, "value": trimNum(r.Val), "unit": r.Unit, "key": r.Key})
+	}
+	return out
+}
+
+func tuyaReadingVals(d tuyaDev) []tuyaReading {
+	out := []tuyaReading{}
 	num := func(v any) (float64, bool) {
 		switch x := v.(type) {
 		case float64:
@@ -455,7 +470,7 @@ func tuyaReadings(d tuyaDev) []map[string]any {
 			div             float64
 		}{{"19", "Power", "W", 10}, {"20", "Voltage", "V", 10}, {"18", "Current", "mA", 1}} {
 			if v, ok := num(d.DPS[r.dp]); ok {
-				out = append(out, map[string]any{"label": r.label, "value": trimNum(v / r.div), "unit": r.unit})
+				out = append(out, tuyaReading{Key: strings.ToLower(r.label), Label: r.label, Unit: r.unit, Val: v / r.div})
 			}
 		}
 		return out
@@ -472,7 +487,7 @@ func tuyaReadings(d tuyaDev) []map[string]any {
 				"va_temperature": {Unit: "°C", Scale: 1}, "temp_current": {Unit: "°C"}, "va_humidity": {Unit: "%"}, "humidity_value": {Unit: "%"},
 				"battery_percentage": {Unit: "%"}, "add_ele": {Unit: "kWh", Scale: 3}}[s.Code]
 		}
-		out = append(out, map[string]any{"label": label, "value": trimNum(v / math.Pow10(u.Scale)), "unit": u.Unit})
+		out = append(out, tuyaReading{Key: strings.ToLower(label), Label: label, Unit: u.Unit, Val: v / math.Pow10(u.Scale)})
 	}
 	return out
 }
@@ -564,6 +579,7 @@ func (a *App) tuyaView(admin bool) map[string]any {
 		res["found"] = found
 		res["unreached"] = a.tuyaUnreached(found)
 		res["regions"] = []string{"eu", "eu-w", "us", "us-e", "cn", "in"}
+		res["rules"] = a.tuyaRulesView()
 	}
 	return res
 }
@@ -821,6 +837,19 @@ func (a *App) tuyaAPI(ctx context.Context, op string, body map[string]any, by st
 		return map[string]any{"done": done}, nil
 	case "switch":
 		if err := a.tuyaSwitch(s(body, "id"), s(body, "code"), b(body, "on"), by); err != nil {
+			return nil, err
+		}
+	case "rule": // add or change an alert rule (tuyarules.go)
+		if err := a.tuyaRuleSave(body); err != nil {
+			return nil, err
+		}
+	case "rule-remove":
+		if err := a.tuyaRuleDelete(s(body, "id")); err != nil {
+			return nil, err
+		}
+	case "rule-alerts": // all Tuya rule alerts on or off (a rule that turns a switch off still does)
+		on := b(body, "on")
+		if err := a.Cfg.Update(func(c *config.Config) { c.Alerts.Tuya = map[bool]string{true: "", false: "off"}[on] }); err != nil {
 			return nil, err
 		}
 	default:

@@ -57,7 +57,7 @@ function tuyaBody(d) {
   };
   const cards = all.length ? houseBar + kindBar + tvViewBar() + (groups.map(house).join("") || `<div class="card"><p class="muted">Nothing here.</p></div>`)
     : d.mode ? `<div class="card"><p class="muted">${d.mode === "cloud" ? "The Tuya Cloud project has no devices yet. Link your Smart Life app account to the project (Devices › Link Tuya App Account), then Refresh." : "No devices yet. Scan the network below, or add one by hand."}</p></div>` : "";
-  return head + cards + (tuyaAdmin() ? tuyaSettings(d) : !d.mode ? `<div class="card"><p class="muted">Tuya isn't set up. An admin can set it up here.</p></div>` : "");
+  return head + cards + (tuyaAdmin() && d.mode ? tuyaRulesCard(d) : "") + (tuyaAdmin() ? tuyaSettings(d) : !d.mode ? `<div class="card"><p class="muted">Tuya isn't set up. An admin can set it up here.</p></div>` : "");
 }
 
 // a home's automations (on/off, folded), or why they can't be read
@@ -78,10 +78,16 @@ function tuyaCard(x) {
     <div class="tuya-top"><span class="tuya-ic">${tuyaSvg(tuyaIconOf(x))}</span>
       <div class="tuya-name"><b>${esc(x.name)}</b><div class="fine muted">${x.online ? "" : "Offline · "}${esc(x.kind || "Tuya device")}</div></div>
       ${sw.length === 1 ? tog(sw[0], x.name) : ""}
-      ${tuyaAdmin() ? `<button class="icon-btn" data-tuyaedit="${esc(x.id)}" title="Edit" aria-label="Edit ${esc(x.name)}">✎</button>` : ""}</div>
+      ${tuyaAdmin() ? `${tuyaBell(x)}<button class="icon-btn" data-tuyaedit="${esc(x.id)}" title="Edit" aria-label="Edit ${esc(x.name)}">✎</button>` : ""}</div>
     ${rd.length ? `<div class="tuya-read">${rd.map(r => `<div><b>${esc(r.value)}${r.unit ? `<span class="fine"> ${esc(r.unit)}</span>` : ""}</b><span class="fine muted">${esc(r.label)}</span></div>`).join("")}</div>` : ""}
     ${sw.length > 1 ? `<div class="tuya-rows">${sw.map(s => `<div class="tuya-row"><span>${esc(s.label)}</span>${tog(s, `${x.name}: ${s.label}`)}</div>`).join("")}</div>` : ""}
     ${!x.online && x.error ? `<p class="fine muted">${esc(x.error)}</p>` : ""}</div>`;
+}
+
+// the device's alert rules (tuyarules.js): a bell, lit when it has its own
+function tuyaBell(x) {
+  const n = arr(S.tuya?.rules?.rules).filter(r => r.device === x.id && !r.off).length;
+  return `<button class="icon-btn tr-bell${n ? " on" : ""}" data-trdev="${esc(x.id)}" title="${n ? plural(n, "alert rule") : "Alert rules"}" aria-label="Alert rules for ${esc(x.name)}">🔔${n ? `<sup>${n}</sup>` : ""}</button>`;
 }
 
 const TUYA_REGION = { eu: "Central Europe", "eu-w": "Western Europe", us: "Western America", "us-e": "Eastern America", cn: "China", in: "India" };

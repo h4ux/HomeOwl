@@ -218,6 +218,7 @@ type Alerts struct {
 	MacOS     bool   `json:"macos,omitempty"`      // also show a macOS notification
 	Setup     string `json:"setup,omitempty"`      // "" = when a device stops using its NextDNS setup, "off"
 	Internet  string `json:"internet,omitempty"`   // "" = when the internet goes down and comes back, "off"
+	Tuya      string `json:"tuya,omitempty"`       // "" = Tuya alert rules alert, "off" (rules that turn switches off still do)
 }
 
 // Internet is the internet-quality page: HomeOwl's own reading every minute, speed tests on a schedule, and the

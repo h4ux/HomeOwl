@@ -4,6 +4,12 @@ All notable changes are listed here. The project follows [Semantic Versioning](h
 
 ## [Unreleased]
 
+### Added
+- **Tuya alert rules.** Get an alert when a Tuya device has been on (or off) longer than a time you pick, turns on or
+  off, reads above or below a number (power, temperature, humidity, battery…), or has been offline for a while. A rule
+  is for one device or every device, can be limited to hours of the day, can remind again while it lasts, and can
+  turn the switch off too. Set them up in **Smart › Tuya › Alert rules**, or from each device's 🔔.
+
 ## [0.1.123] — 2026-11-28
 
 ### Added

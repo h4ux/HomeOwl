@@ -45,24 +45,25 @@ const cookieName = "homeowl_session"
 const unifiKeySlot = "unifi-api-key"
 
 type App struct {
-	hiNet    hiNetCache    // access point names and the internet's state, for the check-in page (myhome.go)
-	requests *siteRequests // blocked sites family members asked for (myhome.go)
-	devLinks *devLinks     // keys that are one device (devlinks.go)
-	tuya     *tuyaStore    // Tuya devices under Smart (tuya.go)
-	sta      staCache      // who's online, shared by the check-in page and the guest portal
-	DataDir  string
-	Cfg      *config.Store
-	Sec      *secrets.Store
-	Users    *auth.Store
-	UniFi    *unifi.Client
-	Cache    *unifi.Cache
-	Changes  *unifi.Changes
-	An       *analytics.Engine
-	TS       *tsnetx.Node
-	tsCodes  tsHandoff
-	MCP      *mcp.Server
-	Updates  *update.Checker
-	ReadOnly bool
+	hiNet     hiNetCache     // access point names and the internet's state, for the check-in page (myhome.go)
+	requests  *siteRequests  // blocked sites family members asked for (myhome.go)
+	devLinks  *devLinks      // keys that are one device (devlinks.go)
+	tuya      *tuyaStore     // Tuya devices under Smart (tuya.go)
+	tuyaRules *tuyaRuleStore // alert rules on them (tuyarules.go)
+	sta       staCache       // who's online, shared by the check-in page and the guest portal
+	DataDir   string
+	Cfg       *config.Store
+	Sec       *secrets.Store
+	Users     *auth.Store
+	UniFi     *unifi.Client
+	Cache     *unifi.Cache
+	Changes   *unifi.Changes
+	An        *analytics.Engine
+	TS        *tsnetx.Node
+	tsCodes   tsHandoff
+	MCP       *mcp.Server
+	Updates   *update.Checker
+	ReadOnly  bool
 	// Restart is set by the command line: it restarts HomeOwl (after an update replaced the program file).
 	Restart func()
 
@@ -132,7 +133,7 @@ func New(dataDir string, readOnly bool) (*App, error) {
 		TS: tsnetx.New(), ReadOnly: readOnly, started: time.Now(), logos: &ispLogos{dir: filepath.Join(dataDir, "isp-logos")}, appLogos: newAppLogos(dataDir),
 		checkins: &checkins{path: filepath.Join(dataDir, "checkins.json")}, cliTypes: newClientTypes(dataDir),
 		devTypes: newProfileTypes(dataDir), appBlocks: newAppBlocks(dataDir), aiJobs: newAIJobs(dataDir), privateRelay: newPrivateRelay(dataDir), approval: newApprovalStore(dataDir), archive: newArchiveStore(dataDir),
-		requests: newSiteRequests(dataDir), devLinks: newDevLinks(dataDir), tuya: newTuyaStore(dataDir)}
+		requests: newSiteRequests(dataDir), devLinks: newDevLinks(dataDir), tuya: newTuyaStore(dataDir), tuyaRules: newTuyaRules(dataDir)}
 	a.Changes.ReadOnly = readOnly
 	a.Updates = &update.Checker{Current: config.Version}
 	a.UniFi.GuestSSIDs = func() []string { return a.Cfg.Get().Guest.SSIDs }
