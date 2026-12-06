@@ -4,6 +4,11 @@ All notable changes are listed here. The project follows [Semantic Versioning](h
 
 ## [Unreleased]
 
+### Fixed
+- **Devices › All devices › All known** now lists every device UniFi has seen in the last 30 days, and everything
+  online now. Before, it showed only the devices UniFi keeps a name, note or fixed address for, so a console on the
+  guest Wi-Fi (on the Guest Wi-Fi page) could be missing, most of all while it was asleep.
+
 ## [0.1.124] — 2026-12-01
 
 ### Added

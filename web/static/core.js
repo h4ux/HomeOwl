@@ -176,7 +176,20 @@ function normalise(b) {
       fixedIp: u.use_fixedip ? u.fixed_ip : null, blocked: !!u.blocked, firstSeen: num(u.first_seen), lastSeen: num(active.get(mac)?.lastSeen ?? u.last_seen ?? h.last_seen), note: u.note, online: active.has(mac),
       ip: active.get(mac)?.ip || u.last_ip || h.last_ip || null, wired: u.is_wired ?? active.get(mac)?.wired };
   });
-  if (!known.length) known = Object.values(hist).map(h => { const mac = String(h.mac).toLowerCase(); return { id: h.id, mac, name: h.name || null, label: h.display_name || h.name || h.hostname || mac, vendor: h.oui, lastSeen: num(h.last_seen), online: active.has(mac), blocked: !!h.blocked, ip: h.last_ip || active.get(mac)?.ip, fixedIp: h.use_fixedip ? h.fixed_ip : null }; });
+  // UniFi's known list holds only devices with a name, note or fixed address: the rest (a guest's console, a new
+  // phone) come from its 30-day history and from what's online now, so "All known" really is all of them
+  const have = new Set(known.map(k => k.mac));
+  Object.values(hist).forEach(h => {
+    const mac = String(h.mac || "").toLowerCase(); if (!mac || have.has(mac)) return; have.add(mac);
+    known.push({ id: h.id, mac, name: h.name || null, label: h.display_name || h.name || h.hostname || h.oui || mac, hostname: h.hostname, vendor: h.oui,
+      networkId: h.network_id ?? active.get(mac)?.networkId, network: netById[h.network_id ?? active.get(mac)?.networkId]?.name, lastSeen: num(active.get(mac)?.lastSeen ?? h.last_seen),
+      firstSeen: num(h.first_seen), online: active.has(mac), blocked: !!h.blocked, ip: active.get(mac)?.ip || h.last_ip || null, fixedIp: h.use_fixedip ? h.fixed_ip : null, wired: h.is_wired ?? active.get(mac)?.wired });
+  });
+  clients.forEach(c => {
+    if (!c.mac || have.has(c.mac)) return; have.add(c.mac);
+    known.push({ id: c.userId, mac: c.mac, name: c.name, label: c.label, hostname: c.hostname, vendor: c.vendor, networkId: c.networkId, network: c.network || netById[c.networkId]?.name,
+      lastSeen: c.lastSeen, firstSeen: c.firstSeen, online: true, blocked: c.blocked, ip: c.ip, fixedIp: c.fixedIp, wired: c.wired });
+  });
   // archived addresses (old copies of a device) stay out of the lists unless they come back online
   const archived = S.archived instanceof Set ? S.archived : new Set();
   const archivedCount = known.filter(k => archived.has(k.mac) && !k.online).length;
