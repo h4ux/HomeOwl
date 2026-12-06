@@ -4,6 +4,8 @@ All notable changes are listed here. The project follows [Semantic Versioning](h
 
 ## [Unreleased]
 
+## [0.1.125] — 2026-12-06
+
 ### Fixed
 - **Devices › All devices › All known** now lists every device UniFi has seen in the last 30 days, and everything
   online now. Before, it showed only the devices UniFi keeps a name, note or fixed address for, so a console on the
