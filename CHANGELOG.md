@@ -4,6 +4,14 @@ All notable changes are listed here. The project follows [Semantic Versioning](h
 
 ## [Unreleased]
 
+### Added
+- **Blocked devices that tried to connect.** Devices › All devices › Blocked lists each blocked device that shows
+  up in UniFi's event log (or HomeOwl's syslog) after it was blocked: how often, when last, and what the logs say.
+  One that keeps trying is marked, so a device blocked by mistake stands out, with Approve or Unblock next to it.
+- **Alert instead of block.** Settings › Device profiles › Approve new devices › *When nobody decides* has a new
+  choice, **just alert me**: the device stays online, you get one alert with Approve and Block, and it's listed as
+  online without approval until you decide.
+
 ## [0.1.125] — 2026-12-06
 
 ### Fixed

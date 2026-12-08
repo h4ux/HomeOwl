@@ -378,3 +378,29 @@ func TestConnSpans(t *testing.T) {
 		t.Fatalf("spans %+v first %v upto %v err %v", l, first, upto, err)
 	}
 }
+
+func TestMacMentions(t *testing.T) {
+	e := openTestEngine(t)
+	now := time.Now().UTC().Truncate(time.Second)
+	_, err := e.db.Exec(`INSERT INTO events(id, ts, source, key, subsystem, msg, raw) VALUES
+		('1', ?, 'event', 'EVT_WU_Connected', 'wlan', 'User[00:11:22:00:00:01] has connected', '{"user":"00:11:22:00:00:01"}'),
+		('2', ?, 'event', 'EVT_WU_Connected', 'wlan', 'User has connected', '{"user":"00:11:22:00:00:02"}'),
+		('3', ?, 'event', 'EVT_WU_Connected', 'wlan', 'old', '{"user":"00:11:22:00:00:01"}')`,
+		now.Add(-time.Hour), now.Add(-2*time.Hour), now.Add(-72*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.db.Exec(`INSERT INTO syslog(ts, host, kind, msg) VALUES (?, '192.168.1.2', 'other', 'hostapd: ath0: STA 00:11:22:00:00:01 IEEE 802.11: denied')`, now.Add(-time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	got, err := e.MacMentions([]string{"00:11:22:00:00:01", "00:11:22:00:00:09"}, now.Add(-24*time.Hour), 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0].Source != "syslog" || got[1].Key != "EVT_WU_Connected" || got[0].MAC != "00:11:22:00:00:01" {
+		t.Fatalf("mentions = %+v", got)
+	}
+	if got, _ := e.MacMentions(nil, now, 10); len(got) != 0 {
+		t.Fatalf("no addresses: %+v", got)
+	}
+}

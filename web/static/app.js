@@ -544,7 +544,8 @@ V.clients = m => {
     ], tab === "blocked" ? m.known.filter(k => k.blocked) : m.known, { search: true, empty: tab === "blocked" ? "No blocked clients" : "No known-client list returned", rowAttr: r => `data-client="${esc(r.mac)}" class="clickable"` });
   return `<div class="head"><div><h1>All devices</h1><div class="muted">${m.clients.length} active · ${m.known.length} known</div></div></div>
   ${admin ? `<div id="archive-hint">${archiveHint()}</div>` : ""}
-  <div class="filters">${Object.entries(tabs).map(([k, [l, n]]) => `<button data-ctab="${k}" class="${tab === k ? "on" : ""}">${l} (${n})</button>`).join("")}</div>${tbl}
+  <div class="filters">${Object.entries(tabs).map(([k, [l, n]]) => `<button data-ctab="${k}" class="${tab === k ? "on" : ""}">${l} (${n})</button>`).join("")}</div>
+  ${tab === "blocked" && admin ? `<div id="blocked-log">${blockedLogHTML()}</div>` : ""}${tbl}
   ${insights("clients", `<div class="grid g2"><div class="card"><h2>Wireless signal strength (dBm)</h2>${columns(bins)}<p class="fine">Green ≥ −67 (good for calls/video) · amber −67…−75 · red &lt; −75 (weak)</p></div>
     <div class="card"><h2>Top 10 by traffic (since connected)</h2>${hbar(top.map(c => ({ label: c.label, value: (c.tx || 0) + (c.rx || 0), color: "var(--c2)" })), { fmt: fmtBytes })}</div>
     <div class="card"><h2>Wireless clients per AP</h2>${hbar(Object.entries(byAp).sort((a, b) => b[1] - a[1]).map(([label, value]) => ({ label, value, color: "var(--c4)" })))}</div>

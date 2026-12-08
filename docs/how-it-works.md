@@ -206,6 +206,11 @@ and **Block** buttons. A tap doesn't call HomeOwl: it posts a signed, one-time a
 that HomeOwl listens to, so it works from anywhere without opening HomeOwl to the internet. Answers expire after two
 days, and HomeOwl only acts on its own.
 
+**When nobody decides** in time, the new device is blocked (the default), moved to the guest network (see *Guests
+who got the home password* below), or, with **just alert me**, left alone: it stays online, the admins get one alert
+with Approve and Block, and it's listed as *Online without approval* in Settings › Device profiles until someone
+decides. HomeOwl then changes nothing in UniFi for it.
+
 **Guests** have their own rules (Network › Wi-Fi › Guest Wi-Fi › Guests). A device on the guest Wi-Fi never waits
 for approval: UniFi's guest networks, Wi-Fi networks picked as guest Wi-Fi on that page, and the guest network HomeOwl
 moves visitors to all count. A network that a home Wi-Fi also uses doesn't make its devices guests; only the guest
@@ -244,6 +249,15 @@ override off. Checked-in devices are never moved. **More time** gives a new devi
 Old addresses are suggested for archiving (Devices › All devices › Review): a device's earlier addresses, nameless
 private addresses nobody owns that haven't been seen for two weeks, strangers blocked for approval that left two
 weeks ago, and anything unseen for months. Archiving hides them from HomeOwl's lists; nothing is deleted.
+
+**Blocked devices that tried to connect** (Devices › All devices › Blocked, admins). A device blocked by mistake
+keeps trying, so HomeOwl lists every blocked device (blocked by device approval, kept blocked, or blocked in UniFi)
+that shows up in UniFi's event log, or in the syslog HomeOwl receives, after it was blocked: how many times, on how
+many days, when last, and what the logs say. One that tried ten times or on two different days is marked *keeps
+trying*. Approve (device approval's blocks) or Unblock (UniFi's, through the logged UniFi change) is next to it. It
+reads the address in the logs Analytics keeps (the last 1, 7 or 30 days), so it needs Analytics; log lines about
+blocking or unblocking the device, and those from before the block, don't count. UniFi's event log doesn't have every
+refused try, so sending UniFi's syslog to HomeOwl (with the access points allowed as senders) shows more.
 
 **If HomeOwl is down, or blocked a device by mistake:** the block lives in UniFi, so lift it there. In the UniFi
 app (or unifi.ui.com), open Client Devices, show the Blocked ones, open the device and tap Unblock. When HomeOwl runs

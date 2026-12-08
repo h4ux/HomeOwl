@@ -60,6 +60,7 @@ type approvalState struct {
 	Grace    map[string]pendingDevice `json:"grace,omitempty"` // new, still online during the grace period (At: since)
 	Used     map[string]int64         `json:"used,omitempty"`  // approval links already used → when they expire
 	Guests   map[string]guestDevice   `json:"guests,omitempty"`
+	Watch    map[string]pendingDevice `json:"watch,omitempty"` // "alert me" when nobody decides: left online, alerted once
 	Seeded   int64                    `json:"seeded,omitempty"`
 	// SeedRecent: the seed took only devices seen recently (older seeds approved everything UniFi ever saw, and
 	// are trimmed once)
@@ -165,6 +166,9 @@ func (a *App) approvalTick(online []map[string]any) {
 		if a.movingHere(str(c, "hostname")) {
 			continue
 		}
+		if _, w := st.Watch[mac]; w { // alerted already, left online until someone decides
+			continue
+		}
 		block = append(block, c)
 	}
 	_ = s.save(st)
@@ -189,6 +193,10 @@ func (a *App) approvalTick(online []map[string]any) {
 		return
 	}
 	for _, c := range block {
+		if a.Cfg.Get().Onboard.WhenDue == "alert" {
+			a.approvalWatch(c)
+			continue
+		}
 		if a.Cfg.Get().Onboard.WhenDue == "guest" {
 			err := a.moveToGuest(strings.ToLower(str(c, "mac")), "device approval")
 			if err == nil {
@@ -291,6 +299,25 @@ func (a *App) blockForApproval(c map[string]any) {
 		Data: map[string]any{"mac": mac, "name": name}})
 }
 
+// approvalWatch: "alert me" instead of a block: the device stays online, the admins get one alert (with Approve
+// and Block, like a block's), and it's listed as online without approval until someone decides.
+func (a *App) approvalWatch(c map[string]any) {
+	mac := strings.ToLower(str(c, "mac"))
+	name := clientName(c)
+	s := a.approval
+	s.mu.Lock()
+	st := s.load()
+	if st.Watch == nil {
+		st.Watch = map[string]pendingDevice{}
+	}
+	st.Watch[mac] = pendingDevice{MAC: mac, Name: str(c, "name"), Hostname: str(c, "hostname"), Vendor: str(c, "oui"), SSID: str(c, "essid"), At: time.Now().Unix()}
+	_ = s.save(st)
+	s.mu.Unlock()
+	a.Alerts.Add(alerts.Alert{Kind: "approval", Level: "warn", Title: name + " isn't approved",
+		Body: "A new device on " + orStr(str(c, "essid"), "the Wi-Fi") + " that nobody approved. HomeOwl left it online (you chose an alert instead of a block): approve it, or block it.",
+		Data: map[string]any{"mac": mac, "name": name, "grace": true}})
+}
+
 // approvalCheckedIn: the device checked in, so that request replaces its grace period's.
 func (a *App) approvalCheckedIn(mac string) {
 	s := a.approval
@@ -315,6 +342,7 @@ func (a *App) approvalSettle(mac, name, by string) error {
 	st := s.load()
 	_, blocked := st.Blocked[mac]
 	delete(st.Grace, mac)
+	delete(st.Watch, mac)
 	if st.Seeded > 0 { // approval in use (or used): remember it, so it's never blocked later
 		st.Approved[mac] = time.Now().Unix()
 	}
@@ -379,6 +407,14 @@ func (a *App) approvalView() map[string]any {
 		}
 	}
 	sort.Slice(grace, func(i, j int) bool { return grace[i]["at"].(int64) > grace[j]["at"].(int64) })
+	watch := []map[string]any{}
+	for _, d := range st.Watch {
+		if st.Approved[d.MAC] == 0 {
+			watch = append(watch, map[string]any{"mac": d.MAC, "name": d.Name, "hostname": d.Hostname, "vendor": d.Vendor, "ssid": d.SSID, "at": d.At,
+				"private": privateMACAddr(d.MAC), "model": modelLabel(foundModel(d.MAC)), "likely": a.likelyDevice(d.MAC, d.Hostname, d.At, time.Now())})
+		}
+	}
+	sort.Slice(watch, func(i, j int) bool { return watch[i]["at"].(int64) > watch[j]["at"].(int64) })
 	models := map[string]string{}
 	for _, d := range waiting {
 		if m := modelLabel(foundModel(d.MAC)); m != "" {
@@ -391,7 +427,7 @@ func (a *App) approvalView() map[string]any {
 	}
 	sort.Slice(guests, func(i, j int) bool { return guests[i].At > guests[j].At })
 	return map[string]any{"models": models, "guests": guests, "when_due": a.Cfg.Get().Onboard.WhenDue, "guest_net": a.guestNetName(), "likely": likely, "on": a.Cfg.Get().Onboard.Approve, "approved": len(st.Approved), "seeded": st.Seeded, "recent_hours": int(recentSeed.Hours()), "waiting": waiting, "kept": kept,
-		"grace_minutes": gm, "grace": grace, "push": a.Sec.Get(slotNtfy) != ""}
+		"grace_minutes": gm, "grace": grace, "watch": watch, "push": a.Sec.Get(slotNtfy) != ""}
 }
 
 // approvalAPI: on/off, approve (unblock, optionally give it to someone), keep blocked.
@@ -458,8 +494,8 @@ func (a *App) approvalAPI(op string, body map[string]any, by string) (map[string
 		}
 	case "when_due":
 		v := s(body, "value")
-		if v != "" && v != "guest" {
-			return nil, errors.New("block or guest")
+		if v != "" && v != "guest" && v != "alert" {
+			return nil, errors.New("block, guest or alert")
 		}
 		if v == "guest" && a.guestNetID() == "" {
 			return nil, errors.New("no guest network found in UniFi")
@@ -506,11 +542,15 @@ func (a *App) approvalAPI(op string, body map[string]any, by string) (map[string
 		st := as.load()
 		d, ok := st.Blocked[mac]
 		g, inGrace := st.Grace[mac]
+		if w, watched := st.Watch[mac]; watched && !inGrace {
+			g, inGrace = w, true
+		}
 		as.mu.Unlock()
-		if inGrace && !ok { // still online in its grace period: approve without an unblock, or block it now
+		if inGrace && !ok { // still online (its grace period, or left online with an alert): approve without an unblock, or block it now
 			as.mu.Lock()
 			st = as.load()
 			delete(st.Grace, mac)
+			delete(st.Watch, mac)
 			if op == "approve" {
 				st.Approved[mac] = time.Now().Unix()
 			}

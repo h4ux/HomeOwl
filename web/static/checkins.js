@@ -399,18 +399,23 @@ function renderApproval() {
     ${r.on ? `<div class="ap-grace"><label>New devices stay online for<select id="apv-grace">${APV_GRACE.map(([m, l]) => `<option value="${m}" ${m === (r.grace_minutes || 0) ? "selected" : ""}>${l}</option>`).join("")}${APV_GRACE.some(([m]) => m === (r.grace_minutes || 0)) ? "" : `<option value="${r.grace_minutes}" selected>${r.grace_minutes} minutes</option>`}</select></label>
       <span class="fine muted">${r.grace_minutes ? "…so you can approve them in time." : "Then they wait for you."}</span></div>
       <div class="ap-grace"><label>When nobody decides<select id="apv-due"><option value="" ${r.when_due ? "" : "selected"}>block it</option>
-        <option value="guest" ${r.when_due === "guest" ? "selected" : ""} ${r.guest_net ? "" : "disabled"}>${r.guest_net ? `move it to ${esc(r.guest_net)}` : "move it to the guest network (none found)"}</option></select></label>
-        ${hint("Visitors often get the home Wi-Fi password from someone's iPhone (password sharing) and never join the guest Wi-Fi. “Put it on the guest network” keeps them on the same Wi-Fi but gives them only the internet, through the guest network (UniFi's virtual network override, logged and undoable). Family devices check in, so they're never moved.")}</div>
+        <option value="guest" ${r.when_due === "guest" ? "selected" : ""} ${r.guest_net ? "" : "disabled"}>${r.guest_net ? `move it to ${esc(r.guest_net)}` : "move it to the guest network (none found)"}</option>
+        <option value="alert" ${r.when_due === "alert" ? "selected" : ""}>just alert me</option></select></label>
+        ${hint("Visitors often get the home Wi-Fi password from someone's iPhone (password sharing) and never join the guest Wi-Fi. “Put it on the guest network” keeps them on the same Wi-Fi but gives them only the internet, through the guest network (UniFi's virtual network override, logged and undoable). Family devices check in, so they're never moved. “Just alert me” blocks and moves nothing: the device stays online, you get one alert with Approve and Block, and it's listed here until you decide.")}</div>
       <p class="fine">${r.push ? "✓ New devices are pushed to your phone (ntfy) with <b>Approve</b> and <b>Block</b> buttons. Everyone subscribed to the topic can decide." : `Get new devices on your phone with <b>Approve</b> and <b>Block</b> buttons: add an ntfy topic in <a href="#" data-goto="settings">Settings › Alerts</a> (the ntfy app; both parents can subscribe).`}</p>` : ""}
     ${r.on && arr(r.grace).length ? `<h4 style="margin:10px 0 4px">Online, waiting for a decision</h4><div class="ap-blocks">${r.grace.map(d => `<div class="ap-block"><div><b>${who(d)}</b> <span class="fine muted mono">${esc(d.mac)}</span><div class="fine muted">${meta(d)} · ${d.ends * 1000 > Date.now() ? `blocked in ${fmtDur((d.ends * 1000 - Date.now()) / 1000)}${d.extended ? " (more time)" : ""}` : S.model?.clients?.some(c => c.mac === d.mac) ? "blocked at its next check" : "gone — blocked if it comes back"}</div>${likelyHTML(d.mac, d.likely)}</div>
       <div class="btnrow">${people.length ? `<select data-apvwho="${esc(d.mac)}" aria-label="Whose device"><option value="">Whose? (optional)</option>${people.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select>` : ""}
       <button class="btn sm primary" data-apv="${esc(d.mac)}">Approve</button>${apvMore(d, true)}<button class="btn sm" data-apvblock="${esc(d.mac)}">Block now</button></div></div>`).join("")}</div>` : ""}
+    ${arr(r.watch).length ? `<h4 style="margin:10px 0 4px">Online without approval <span class="fine muted">(you get an alert instead of a block)</span></h4><div class="ap-blocks">${r.watch.map(d => `<div class="ap-block"><div><b>${who(d)}</b> <span class="fine muted mono">${esc(d.mac)}</span><div class="fine muted">${meta(d)} · alerted ${esc(ago(d.at * 1000))}</div>${likelyHTML(d.mac, d.likely)}</div>
+      <div class="btnrow">${people.length ? `<select data-apvwho="${esc(d.mac)}" aria-label="Whose device"><option value="">Whose? (optional)</option>${people.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select>` : ""}
+      <button class="btn sm primary" data-apv="${esc(d.mac)}">Approve</button>${apvMore(d, false)}<button class="btn sm" data-apvblock="${esc(d.mac)}">Block</button></div></div>`).join("")}</div>` : ""}
     ${r.on ? `<p class="fine muted">${r.approved} devices approved. <button class="btn sm ghost" id="apv-trim" title="Devices approved when this was turned on, but not seen in the last ${r.recent_hours || 24} hours, wait for approval when they come back. Devices you approved and checked-in devices stay.">Re-check devices not seen lately</button></p>` : ""}
     ${arr(r.guests).length ? `<h4 style="margin:10px 0 4px">On the guest network</h4><div class="ap-blocks">${r.guests.map(g => `<div class="ap-block"><div><b>${esc(g.name || g.mac)}</b> <span class="fine muted mono">${esc(g.mac)}</span>
       <div class="fine muted">${esc(g.network || "guest network")} · since ${esc(ago(g.at * 1000))}${g.by === "device approval" ? " · nobody decided in time" : ""}</div></div>
       <div class="btnrow"><button class="btn sm" data-apvunguest="${esc(g.mac)}">Back to home network</button></div></div>`).join("")}</div>` : ""}
     ${r.waiting.length ? `<h4 style="margin:10px 0 4px">Blocked, waiting for a decision</h4><div class="ap-blocks">${r.waiting.map(d => row(d, false)).join("")}</div>` : r.on && !arr(r.grace).length ? `<p class="fine muted">Nothing waiting.</p>` : ""}
     ${r.kept.length ? `<details class="wi-more"><summary>Kept blocked (${r.kept.length})</summary><div class="ap-blocks">${r.kept.map(d => row(d, true)).join("")}</div></details>` : ""}
+    ${r.waiting.length || r.kept.length ? `<p class="fine"><a href="#" id="apv-tried">Blocked devices that tried to connect</a>: one that keeps trying may be blocked by mistake.</p>` : ""}
     ${r.on || r.waiting.length || r.kept.length ? `<details class="wi-more"><summary>If HomeOwl is down, or blocked a device by mistake</summary><div class="fine">
       <p>Blocks are set in UniFi, so you can always lift one there, without HomeOwl:</p>
       <ol><li>Open the UniFi app (or unifi.ui.com) and go to <b>Client Devices</b>.</li>
@@ -429,6 +434,7 @@ function printApprovalHelp() {
     <div class="pc-foot"><img src="icon.png" alt="" width="18" height="18"> Made with HomeOwl · github.com/h4ux/HomeOwl</div></div>`);
 }
 document.addEventListener("click", e => { if (e.target.id === "apv-print") printApprovalHelp(); });
+document.addEventListener("click", e => { if (e.target.id !== "apv-tried") return; e.preventDefault(); S.clientTab = "blocked"; S.blockedLogAt = 0; closeModal(); S.view = "clients"; render(); window.scrollTo(0, 0); });
 async function approvalDo(path, body, msg) {
   try { S.approval = await api(path, body); toast(msg, "ok"); renderApproval(); if (S.view === "clients") render(); } catch (err) { toast(err.message, "err"); loadApproval(); }
 }
@@ -467,7 +473,7 @@ function apvMore(d, grace) {
 document.addEventListener("change", e => {
   const x = e.target.closest?.("[data-apvext]");
   if (x && x.value) approvalDo("/api/approval/extend", { mac: x.dataset.apvext, minutes: +x.value }, `${x.selectedOptions[0].textContent} more before it's blocked`);
-  if (e.target.id === "apv-due") approvalDo("/api/approval/when_due", { value: e.target.value }, e.target.value ? "Undecided devices go on the guest network" : "Undecided devices are blocked");
+  if (e.target.id === "apv-due") approvalDo("/api/approval/when_due", { value: e.target.value }, { guest: "Undecided devices go on the guest network", alert: "Undecided devices stay online: you get an alert" }[e.target.value] || "Undecided devices are blocked");
 });
 
 // What HomeOwl knows about a new device: its maker, the name it gave, where and how it's connected, when it came,
