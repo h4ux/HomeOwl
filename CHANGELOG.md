@@ -4,6 +4,8 @@ All notable changes are listed here. The project follows [Semantic Versioning](h
 
 ## [Unreleased]
 
+## [0.1.126] — 2026-12-08
+
 ### Added
 - **Blocked devices that tried to connect.** Devices › All devices › Blocked lists each blocked device that shows
   up in UniFi's event log (or HomeOwl's syslog) after it was blocked: how often, when last, and what the logs say.
